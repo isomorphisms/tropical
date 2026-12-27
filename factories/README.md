@@ -62,6 +62,13 @@ arrival times or field observations. See also the
 The [shared I²C clock](../architectures/README.md#one-wire-two-clocks)
 also waits for the last release and responds to the first interruption.
 
+## FPGA controls
+
+The [FPGA4Fun examples](../fpga/README.md) follow two parallel adders
+in a CNC axis and a pushbutton that must persist for 65,536 samples.
+Like the on-delay timer, the pushbutton filter loses its partial count
+at the first interruption.
+
 ## Sources and reuse
 
 The interval transcription, equations and test cases adapt Tony R. Kuphaldt,

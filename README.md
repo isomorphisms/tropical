@@ -6,6 +6,7 @@ Start with **Chapter 3** on instruction-level parallelism. If a compiler shorten
 
 ### Worked examples
 
+* [FPGA4Fun circuits](fpga/README.md) — Two CNC integrators finish at the same position but take different paths. Also covers SDRAM timing, carry chains, interpolation, switch bounce and oscilloscope triggering.
 * [Computer architectures](architectures/README.md) — Two Cortex-A55 computations can each finish at cycle 16. Why is cycle 23 the earliest both can finish? The examples also cover RP2040, Zen 4, POWER10, I²C, Thumb and RV64I.
 * [Rotating a ray in Pauli](architectures/pauli.md) — Why can 177 scalar operations finish before 96? Check three schedules for the renderer's 28 depth samples.
 * [Factory controls](factories/README.md) — Recover a timer pulse from Tony Kuphaldt's input diagram and trace the start commands for three quarry conveyors.

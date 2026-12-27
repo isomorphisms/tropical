@@ -1,0 +1,143 @@
+module Pauli
+
+import Data.List
+import Data.Text
+import System
+
+record Issue where
+  constructor At
+  cycle : Number
+  result : Text
+  needs : List Text
+
+record Timing where
+  constructor Ready
+  finish : Number
+  span_cycles : Number
+
+latest : List Timing → Timing
+latest times = Ready (foldl max 0 (map finish times))
+                     (foldl max 0 (map span_cycles times))
+
+-- Topological order lets us check actual readiness and compute the
+-- unlimited-width critical path independently of the proposed issue order.
+check_edges : List (Text, Timing) → List Issue → Maybe Timing
+check_edges known [] = Just (latest (map snd known))
+check_edges known (op :: more) = do
+  Nothing ← pure (lookup (result op) known) | Just _ ⇒ Nothing
+  parents ← traverse (\name ⇒ lookup name known) (needs op)
+  let frontier = latest parents
+  let ready = Ready (cycle op + 4) (span_cycles frontier + 4)
+  if cycle op < finish frontier then Nothing
+    else check_edges ((result op, ready) :: known) more
+
+two_slots : List Number → Bool
+two_slots (first :: second :: third :: rest) =
+  not (first ≟ third) && two_slots (second :: third :: rest)
+two_slots _ = True
+
+check_schedule : List Issue → Maybe Timing
+check_schedule plan =
+  if two_slots (sort (map cycle plan)) then check_edges [] plan else Nothing
+
+-- A pair lists issue cycles for the two operations in that row.
+record Rotation where
+  constructor Slots
+  x_products, z_products, y_products : (Number, Number)
+  yaw_sums, pitch_products, pitch_sums : (Number, Number)
+
+rotate : Text → Rotation → List Issue
+rotate tag slots =
+  let (cos_x, sin_z) = x_products slots
+      (neg_sin_x, cos_z) = z_products slots
+      (cos_y, sin_y) = y_products slots
+      (yaw_x, yaw_z) = yaw_sums slots
+      (sin_yaw_z, cos_yaw_z) = pitch_products slots
+      (pitch_y, pitch_z) = pitch_sums slots in
+  [ At cos_x (tag ++ "cx") [], At sin_z (tag ++ "sz") []
+  , At neg_sin_x (tag ++ "−sx") [], At cos_z (tag ++ "cz") []
+  , At cos_y (tag ++ "cy") [], At sin_y (tag ++ "sy") []
+  , At yaw_x (tag ++ "x") [tag ++ "cx", tag ++ "sz"]
+  , At yaw_z (tag ++ "yaw_z") [tag ++ "−sx", tag ++ "cz"]
+  , At sin_yaw_z (tag ++ "s_yaw_z") [tag ++ "yaw_z"]
+  , At cos_yaw_z (tag ++ "c_yaw_z") [tag ++ "yaw_z"]
+  , At pitch_y (tag ++ "y") [tag ++ "cy", tag ++ "s_yaw_z"]
+  , At pitch_z (tag ++ "z") [tag ++ "sy", tag ++ "c_yaw_z"] ]
+
+-- Four waves of 84, 28, 28 and 28 issue cycles.
+independent : Number → List Issue
+independent sample =
+  let pair = \start ⇒ (start + sample, start + sample)
+      start = 3 × sample in
+  rotate (show sample ++ "/")
+    (Slots (start,start) (start+1,start+1) (start+2,start+2)
+           (pair 84) (pair 112) (pair 140))
+
+coordinates : List (Number, Text)
+coordinates = [(sample,axis) | sample ← [1..27], axis ← ["x","y","z"]]
+
+increment : (Number, Text) → Issue
+increment (sample,axis) =
+  let previous = minus sample 1
+      start = (if axis ≟ "x" then 9 else 16) + 4 × previous in
+  At start (show sample ++ axis) [show previous ++ axis, "step" ++ axis]
+
+incremental : List Issue
+incremental =
+  rotate "0" (Slots (1,1) (0,0) (2,2) (5,4) (8,8) (12,12)) ++
+  [At 4 "stepx" [], At 3 "stepy" [], At 3 "stepz" []] ++
+  map increment coordinates
+
+-- Fill every unused slot through cycle 47 with an index × step product.
+-- Issue the final additions in the same sample and axis order.
+indexed : List Issue
+indexed =
+  let setup = rotate "0" (Slots (1,3) (2,2) (3,4) (7,6) (10,10) (14,14)) ++
+              [At 0 "stepx" [], At 0 "stepy" [], At 1 "stepz" []]
+      free = [time | time ← [0..47], slot ← [0,1],
+                     slot >= length (filter (\op ⇒ cycle op ≟ time) setup)]
+      products = zipWith (\time, (sample,axis) ⇒
+                   At time ("offset" ++ show sample ++ axis) ["step" ++ axis])
+                   free coordinates
+      additions = zipWith (\time, (sample,axis) ⇒
+                    At time (show sample ++ axis)
+                       ["0" ++ axis, "offset" ++ show sample ++ axis])
+                    [time | time ← [48..88], slot ← [0,1]] coordinates in
+  setup ++ products ++ additions
+
+issue_cycles : Number → Number
+issue_cycles 0 = 0
+issue_cycles 1 = 1
+issue_cycles (S (S rest)) = S (issue_cycles rest)
+
+verify : Text → List Issue → Number → Number → IO Bool
+verify label plan expected_work expected_span = do
+  Just timing ← pure (check_schedule plan)
+    | Nothing ⇒ do putStrLn (label ++ " invalid schedule")
+                   pure False
+  let work = length plan
+  let bound = max (span_cycles timing) (issue_cycles work + 3)
+  putStrLn (label ++ " work=" ++ show work ++ " span=" ++ show (span_cycles timing)
+            ++ " bound=" ++ show bound ++ " finish=" ++ show (finish timing))
+  pure (work ≟ expected_work && span_cycles timing ≟ expected_span && finish timing ≟ bound)
+
+-- Keep all 96 operations and both final y,z times. Only the moved
+-- instruction can break the dependence or capacity constraint.
+reject_move : Text → Number → Bool
+reject_move target time =
+  let move : Issue → Issue
+      move op = if result op ≟ target then At time target (needs op) else op in
+  case check_schedule (map move incremental) of
+    Nothing ⇒ True
+    Just _ ⇒ False
+
+main : IO ()
+main = do
+  baseline ← verify "independent" (concatMap independent [0..27]) 336 16
+  walk ← verify "incremental" incremental 96 124
+  affine ← verify "indexed" indexed 177 20
+  let early = reject_move "1y" 15
+  let crowded = reject_move "27x" 116
+  if baseline && walk && affine && early && crowded
+    then putStrLn "PASS schedules and negative controls"
+    else exitFailure

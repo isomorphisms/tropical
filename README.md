@@ -1,5 +1,9 @@
 # tropical
 
+[**Tropical mathematics papers**](papers/README.md) · [2016–2020 arXiv papers](papers/README.md#arxiv-papers-from-2016-to-2020) · [Catalogue](papers/catalogue.tsv)
+
+Start with [Simon on min-plus arithmetic](https://repositorio.usp.br/bitstreams/90c8744e-1630-4831-af33-44c25a15610a#page=3), [Mikhalkin on amoebas](https://arxiv.org/pdf/math/0403015) and [Maclagan on tropical bases](https://arxiv.org/pdf/1207.1925#page=5).
+
 ## Computer Architecture: A Quantitative Approach
 
 Start with **Chapter 3** on instruction-level parallelism. If a compiler shortens one chain of instructions by two cycles, when does the result arrive two cycles earlier?

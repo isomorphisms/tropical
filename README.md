@@ -4,6 +4,14 @@
 
 Start with **Chapter 3** on instruction-level parallelism. If a compiler shortens one chain of instructions by two cycles, when does the result arrive two cycles earlier?
 
+### Worked examples
+
+* [Computer architectures](architectures/README.md) — Two Cortex-A55 computations can each finish at cycle 16. Why is cycle 23 the earliest both can finish? The examples also cover RP2040, Zen 4, POWER10, I²C, Thumb and RV64I.
+* [Rotating a ray in Pauli](architectures/pauli.md) — Why can 177 scalar operations finish before 96? Check three schedules for the renderer's 28 depth samples.
+* [Factory controls](factories/README.md) — Recover a timer pulse from Tony Kuphaldt's input diagram and trace the start commands for three quarry conveyors.
+
+### Editions
+
 | Morgan Kaufmann edition | Authors | Print ISBN | Reading material |
 | --- | --- | --- | --- |
 | [6th, 2017](https://shop.elsevier.com/books/computer-architecture/hennessy/978-0-12-811905-1) | John L. Hennessy and David A. Patterson | 9780128119051 | [Preview and contents](https://books.google.com/books/about/Computer_Architecture.html?id=cM8mDwAAQBAJ) · [Slides, figures, appendices and errata](https://shop.elsevier.com/books/book-companion/9780128119051) |

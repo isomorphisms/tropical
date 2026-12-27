@@ -1,0 +1,124 @@
+module EventTimes
+
+import Data.List
+import Data.Nat
+import Data.Text
+import System
+
+-- Each occurrence of a letter consumes the previous result of that chain.
+data Chain = A | B
+
+record Divider where
+  constructor Divide
+  reuse_cycles : Number
+  result_cycles : Number
+
+record Schedule where
+  constructor Trace
+  issue_times : List Number
+  ready_a, ready_b : Number
+
+schedule : Divider → List Chain → Schedule
+schedule divider = issue 0 0 0 []
+  where
+    issue : Number → Number → Number → List Number → List Chain → Schedule
+    issue free a b starts [] = Trace (reverse starts) a b
+    issue free a b starts (A :: rest) =
+      let start = max free a in
+      issue (start + divider.reuse_cycles) (start + divider.result_cycles)
+            b (start :: starts) rest
+    issue free a b starts (B :: rest) =
+      let start = max free b in
+      issue (start + divider.reuse_cycles) a
+            (start + divider.result_cycles) (start :: starts) rest
+
+two_chain_orders : List (List Chain)
+two_chain_orders = [[A,A,B,B], [A,B,A,B], [A,B,B,A],
+                    [B,A,A,B], [B,A,B,A], [B,B,A,A]]
+
+finish_times : Divider → List Number
+finish_times divider =
+  [max plan.ready_a plan.ready_b | plan ← map (schedule divider) two_chain_orders]
+
+-- Whole cycles elapsed after the final operand write on RP2040.
+quotient_read_complete : Number → Number
+quotient_read_complete independent_work = max 8 independent_work + 1
+
+-- POWER10 nominal latencies are expressed in half-cycles.
+both_loaded : Number → Number
+both_loaded pointer_start = max (pointer_start + 27 + 27) 55
+
+-- One short x86 instruction per macro-op. Bounds for overlapping stages.
+zen4_block : Number → (Number, Number)
+zen4_block instructions =
+  let decode = divCeilNZ instructions 4 ItIsSucc
+      op_cache = divCeilNZ instructions 9 ItIsSucc
+      dispatch = divCeilNZ instructions 6 ItIsSucc in
+  (max decode dispatch, max op_cache dispatch)
+
+-- I²C low and high durations in µs. Stretch is measured from the falling edge.
+record Clock where
+  constructor Periods
+  low : Number
+  high : Number
+
+scl_period : Clock → Clock → Number → Number
+scl_period first second stretch =
+  max stretch (max first.low second.low) + min first.high second.high
+
+-- Kuphaldt, PLC Timer Programming, example 4. See factories/README.md.
+record Window where
+  constructor During
+  begins : Number
+  ends : Number
+
+done_windows : Number → List Window → List Window → List Window
+done_windows preset high_windows low_windows =
+  [ During done reset
+  | high_window ← high_windows
+  , low_window ← low_windows
+  , let done = max high_window.begins low_window.begins + preset
+  , let reset = min high_window.ends low_window.ends
+  , done < reset ]
+
+endpoints : List Window → List (Number, Number)
+endpoints = map (\window ⇒ (window.begins, window.ends))
+
+-- Command edges within one uninterrupted run, in ms. The stop is exclusive.
+belt_commands : Number → List Number
+belt_commands run_length =
+  let delay_ms = 85 × 100 in
+  filter (< run_length) [0, delay_ms, delay_ms + delay_ms]
+
+check : (Eq value, Show value) ⇒ Text → value → value → IO ()
+check label actual expected =
+  if actual ≟ expected
+     then putStrLn ("PASS " ++ label ++ " " ++ show actual)
+     else do
+       putStrLn ("FAIL " ++ label ++ " got " ++ show actual ++ " expected " ++ show expected)
+       exitFailure
+
+main : IO ()
+main = do
+  let half = Divide 5 8
+  check "A55 FP16 AAAA issue" (issue_times (schedule half [A,A,A,A])) [0,8,16,24]
+  check "A55 FP16 AABB issue" (issue_times (schedule half [A,A,B,B])) [0,8,13,21]
+  check "A55 FP16 ABAB issue" (issue_times (schedule half [A,B,A,B])) [0,5,10,15]
+  check "A55 FP16 joint outcomes"
+        [(plan.ready_a, plan.ready_b) | plan ← map (schedule half) two_chain_orders]
+        [(16,29),(18,23),(26,21),(21,26),(23,18),(29,16)]
+  check "A55 FP16 finish" (finish_times half) [29,23,26,26,23,29]
+  check "A55 FP32 finish" (finish_times (Divide 10 13)) [49,43,46,46,43,49]
+  check "A55 FP64 finish" (finish_times (Divide 19 22)) [85,79,82,82,79,85]
+  check "RP2040 quotient" (map quotient_read_complete [0,5,8,11]) [9,9,9,12]
+  check "POWER10 both ready" (map both_loaded [0,1,2]) [55,55,56]
+  check "Zen 4 decode, cache" (zen4_block 36) (9,6)
+  check "Zen 4 partial group" (zen4_block 37) (10,7)
+  check "I2C period" (map (scl_period (Periods 5 5) (Periods 7 9)) [0,10]) [12,15]
+  let in_five = [During 0 3, During 6 8, During 11 17, During 19 21]
+  let in_two_low = [During 1 5, During 9 21]
+  check "TON done" (endpoints (done_windows 3 in_five in_two_low)) [(14,17)]
+  check "TON reset" (endpoints (done_windows 3 [During 0 2, During 3 5] [During 0 5])) []
+  check "TON ends at preset" (endpoints (done_windows 3 [During 0 3] [During 0 4])) []
+  check "S7 C B A" (belt_commands 18000) [0,8500,17000]
+  check "S7 interrupted" (belt_commands 12000) [0,8500]

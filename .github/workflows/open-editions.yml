@@ -32,7 +32,7 @@ jobs:
           max-time = 25
           max-filesize = 16000000
           output = "connectivity.pdf"
-          url = "https://link.springer.com/content/pdf/10.1007/s00208-021-02281-9.pdf"
+          url = "https://d-nb.info/1249010675/34"
       - name: curves-covers
         if: ${{ !cancelled() }}
         shell: curl -q --config {0}
@@ -44,8 +44,8 @@ jobs:
           max-time = 25
           max-filesize = 16000000
           output = "curves-covers.pdf"
-          url = "https://link.springer.com/content/pdf/10.1365/s13291-020-00215-z.pdf"
-      - name: balanced
+          url = "https://d-nb.info/121154883X/34"
+      - name: lefschetz
         if: ${{ !cancelled() }}
         shell: curl -q --config {0}
         run: |
@@ -55,8 +55,8 @@ jobs:
           proto = "=https"
           max-time = 25
           max-filesize = 16000000
-          output = "balanced.pdf"
-          url = "https://wrap.warwick.ac.uk/id/eprint/169803/1/WRAP-Varieties-of-tropical-ideals-are-balanced-Maclagan-2022.pdf"
+          output = "lefschetz.pdf"
+          url = "https://arxiv.org/pdf/1711.07900"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,46 +10,50 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: moduli-stack
+        if: ${{ !cancelled() }}
         shell: curl -q --config {0}
         run: |
           fail
           location
           remove-on-error
           proto = "=https"
-          max-time = 45
+          max-time = 25
           max-filesize = 16000000
           output = "moduli-stack.pdf"
           url = "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/C501CA34C91EE45BA01470C5446BAFA2/S205050942000016Xa.pdf/a-moduli-stack-of-tropical-curves.pdf"
       - name: connectivity
+        if: ${{ !cancelled() }}
         shell: curl -q --config {0}
         run: |
           fail
           location
           remove-on-error
           proto = "=https"
-          max-time = 45
+          max-time = 25
           max-filesize = 16000000
           output = "connectivity.pdf"
-          url = "https://wrap.warwick.ac.uk/id/eprint/159052/7/WRAP-Higher-connectivity-tropicalizations-2021.pdf"
+          url = "https://link.springer.com/content/pdf/10.1007/s00208-021-02281-9.pdf"
       - name: curves-covers
+        if: ${{ !cancelled() }}
         shell: curl -q --config {0}
         run: |
           fail
           location
           remove-on-error
           proto = "=https"
-          max-time = 45
+          max-time = 25
           max-filesize = 16000000
           output = "curves-covers.pdf"
           url = "https://link.springer.com/content/pdf/10.1365/s13291-020-00215-z.pdf"
       - name: balanced
+        if: ${{ !cancelled() }}
         shell: curl -q --config {0}
         run: |
           fail
           location
           remove-on-error
           proto = "=https"
-          max-time = 45
+          max-time = 25
           max-filesize = 16000000
           output = "balanced.pdf"
           url = "https://wrap.warwick.ac.uk/id/eprint/169803/1/WRAP-Varieties-of-tropical-ideals-are-balanced-Maclagan-2022.pdf"
